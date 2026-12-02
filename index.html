@@ -44,7 +44,27 @@ if(!db||typeof db!=='object')db={products:[],transactions:[],expenses:[]};
 db.products=Array.isArray(db.products)?db.products:[];
 db.transactions=Array.isArray(db.transactions)?db.transactions:[];
 db.expenses=Array.isArray(db.expenses)?db.expenses:[];
-db.settings=db.settings&&typeof db.settings==='object'?db.settings:{}
+
+db.settings=db.settings&&typeof db.settings==='object'?db.settings:{};
+// First-run starter catalog based on the user's shop photo. Price and stock are zero until checked.
+const photoCatalog=[
+{name:'Sunsilk Shampoo Sachet',image:'https://ushopbd.com/cdn/shop/files/SSHR3_e1f89874-0571-47a7-a3f2-9ae42e274523.jpg?v=1765343756'},
+{name:'Sunsilk Shampoo Bottle',image:'https://ushopbd.com/cdn/shop/files/SSHR3_e1f89874-0571-47a7-a3f2-9ae42e274523.jpg?v=1765343756'},
+{name:'Clear Shampoo Sachet',image:'https://shobepai.com.bd/public/uploads/all/JnaOj0VFaQU7TKQxtdJiC0Q2mfgdu9jOqKynO9xN.webp'},
+{name:'Clear Shampoo Bottle',image:'https://shobepai.com.bd/public/uploads/all/JnaOj0VFaQU7TKQxtdJiC0Q2mfgdu9jOqKynO9xN.webp'},
+{name:'Dove Beauty Cream Soap',image:'https://amarjhuri.com/wp-content/uploads/2021/02/8000700000005.jpg'},
+{name:'Meril / Revive Moisturizing Lotion',image:'https://asmishop.com/assets/images/products/1775980757bdYQ9nPV.png'},
+{name:'Meril Petroleum Jelly',image:'https://asmishop.com/assets/images/products/1775980757bdYQ9nPV.png'},
+{name:'SESA Herbal Hair Oil',image:'https://i.chaldn.com/_mpimage/sesa-herbal-hair-oil-200-ml?q=best&src=https%3A%2F%2Feggyolk.chaldal.com%2Fapi%2FPicture%2FRaw%3FpictureId%3D162465&v=1'},
+{name:'SESA Daily Care Hair Oil',image:'https://d2t8nl1y0ie1km.cloudfront.net/images/thumbs/6728abde8b2e67bc58e5da12_Sesa-Daily-Care-Hair-Oil-100ml_1_550.webp'},
+{name:'Lily Beauty Soap',image:'https://rokbucket.rokomari.io/ProductNew20190903/260X372/Lily_Elegant_Rose_Beauty_Soap_100g_-Lily-65d70-517806.jpg'},
+{name:'PHT — পণ্যের ধরন যাচাই বাকি',image:''},
+{name:'One Touch — পণ্যের ধরন যাচাই বাকি',image:''},
+{name:'Gelaty 2 — পণ্যের ধরন যাচাই বাকি',image:''}
+];
+let catalogAdded=false;
+for(const item of photoCatalog){if(!db.products.some(p=>p.name.toLowerCase()===item.name.toLowerCase())){db.products.push({id:'photo-'+item.name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),dept:'cosmetics',name:item.name,price:0,cost:0,stock:0,image:item.image,notes:'দোকানের ছবির ভিত্তিতে প্রাথমিক তালিকা। সঠিক variant, বিক্রির দাম, কেনার দাম ও স্টক Edit Mode থেকে যাচাই করে পূরণ করুন।',createdAt:new Date().toISOString()});catalogAdded=true}}
+if(catalogAdded)save();
 const money=n=>'৳'+Number(n||0).toLocaleString('en-BD',{maximumFractionDigits:2});
 const today=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uid=()=>window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(16).slice(2);
