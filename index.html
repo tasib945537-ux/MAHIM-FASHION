@@ -66,7 +66,7 @@ function openProduct(dept='cosmetics',p=null){let isEdit=!!p;openModal(isEdit?'�
 <div class="field"><label>বর্তমান Stock</label><input name="stock" type="number" min="0" step="1" value="${p?.stock??0}"></div>
 <div class="field"><label>Image URL (ঐচ্ছিক)</label><input name="image" value="${esc(p?.image||'')}" placeholder="https://…"></div>
 <div class="field full"><label>Custom Details (ঐচ্ছিক — নিজের মতো লিখুন)</label><textarea name="notes" rows="2" placeholder="অতিরিক্ত তথ্য">${esc(p?.notes||'')}</textarea></div>
-<div class="field full"><button class="btn">${isEdit?'পরিবর্তন Save':'পণ্য যোগ করুন'}</button></div></form>`);
+<div class="field full"><button class="btn">${isEdit?'পরিবর্তন Save':'পণ্য যোগ করুন'}</button></div></form>${isEdit?'<button class="btn danger" style="width:100%;margin-top:10px" onclick="deleteProduct(\\''+p.id+'\\')">পণ্য Delete</button>':''}`);
 document.getElementById('productForm').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);let data={dept:f.get('dept'),name:f.get('name').trim(),price:Number(f.get('price')),cost:Number(f.get('cost')||0),stock:Number(f.get('stock')||0),image:f.get('image').trim(),notes:f.get('notes').trim()};if(isEdit){Object.assign(p,data);logEdit('product',p.id,'Product details edited')}else db.products.push({id:uid(),...data,createdAt:new Date().toISOString()});save();closeModal();renderAll()}}
 function editProduct(id){let p=db.products.find(x=>x.id===id);if(p)openProduct(p.dept,p)}
 function deleteProduct(id){let p=db.products.find(x=>x.id===id);if(!p)return;if(!confirm('এই পণ্যটি তালিকা থেকে সরাবেন? পুরোনো বিক্রি/কেনার History থাকবে।'))return;db.products=db.products.filter(x=>x.id!==id);delete cart[id];save();closeModal();renderAll()}
