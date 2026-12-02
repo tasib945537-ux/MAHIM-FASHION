@@ -42,7 +42,7 @@ function load(){try{return JSON.parse(localStorage.getItem(KEY))||{products:[],t
 function save(){localStorage.setItem(KEY,JSON.stringify(db))}
 const money=n=>'৳'+Number(n||0).toLocaleString('en-BD',{maximumFractionDigits:2});
 const today=()=>{let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const uid=()=>window.crypto&&window.crypto.randomUUID?window.uid():'id-'+Date.now()+'-'+Math.random().toString(16).slice(2);
+const uid=()=>window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(16).slice(2);
 const dt=s=>new Date(s||Date.now()).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+page));document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(page==='history')renderHistory();if(page==='reports')renderReports();if(page==='purchase')renderPurchase();window.scrollTo(0,0)}
