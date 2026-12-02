@@ -1,0 +1,11 @@
+{
+  "name": "MAHIM FASHION",
+  "short_name": "MAHIM",
+  "description": "Offline-first shop sales, purchase and stock manager",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101114",
+  "theme_color": "#111111",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
