@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#101114"/><path d="M90 145h332v45H90zm0 88h332v45H90zm0 88h210v45H90z" fill="#d7b66a"/><text x="256" y="430" font-family="Arial,sans-serif" font-size="56" font-weight="700" text-anchor="middle" fill="#f6f2e9">MF</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e34b58"/><stop offset="1" stop-color="#8f182b"/></linearGradient>
+ <linearGradient id="bag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf9"/><stop offset="1" stop-color="#f2e8df"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#3d0711" flood-opacity=".35"/></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<circle cx="410" cy="102" r="58" fill="#ffffff" opacity=".07"/>
+<circle cx="92" cy="420" r="84" fill="#ffffff" opacity=".06"/>
+<g filter="url(#shadow)">
+ <path d="M164 190h184l22 222H142z" fill="url(#bag)" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M204 197v-31c0-34 23-59 52-59s52 25 52 59v31" fill="none" stroke="#f8d78c" stroke-width="19" stroke-linecap="round"/>
+ <path d="M190 244h132" stroke="#e9d9cb" stroke-width="7" stroke-linecap="round"/>
+ <text x="256" y="330" font-family="Arial,sans-serif" font-size="90" font-weight="900" text-anchor="middle" fill="#9b1e32" letter-spacing="-8">MF</text>
+ <path d="M213 359h86" stroke="#d9a94f" stroke-width="9" stroke-linecap="round"/>
+</g>
+<text x="256" y="465" font-family="Arial,sans-serif" font-size="25" font-weight="800" text-anchor="middle" fill="#fff7ef" letter-spacing="4">MAHIM</text>
+</svg>
