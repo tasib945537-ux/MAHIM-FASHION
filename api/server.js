@@ -89,6 +89,8 @@ app.post('/api/auth/login', async (req,res)=>{
 app.post('/api/auth/logout', (_req,res)=>{res.clearCookie('mf_session',{httpOnly:true,secure:true,sameSite:'lax',path:'/'});res.json({ok:true});});
 app.get('/api/auth/me', auth, (_req,res)=>res.json({ok:true,email:OWNER_EMAIL}));
 app.post('/api/auth/forgot', async (_req,res)=>{
+  const owner=await q("SELECT 1 FROM app_settings WHERE key='owner_password_hash'");
+  if(!owner.rowCount) return res.status(409).json({error:'Owner account is not set up yet. Complete the one-time setup first.'});
   if(!process.env.SMTP_HOST||!process.env.SMTP_USER||!process.env.SMTP_PASS||!process.env.SMTP_FROM) return res.status(503).json({error:'OTP email is not configured yet. Add SMTP_HOST, SMTP_USER, SMTP_PASS and SMTP_FROM in Render Environment.'});
   const mailer=transporter();
   try { await mailer.verify(); } catch(e) { console.error('SMTP verification failed:',e.message); return res.status(503).json({error:'SMTP connection failed. Check Render SMTP settings.'}); }
@@ -110,7 +112,8 @@ app.post('/api/auth/reset', async (req,res)=>{
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query("UPDATE app_settings SET value=$1 WHERE key='owner_password_hash'",[await bcrypt.hash(newPassword,12)]);
+    const changed=await client.query("UPDATE app_settings SET value=$1 WHERE key='owner_password_hash'",[await bcrypt.hash(newPassword,12)]);
+    if(!changed.rowCount) throw new Error('Owner account is not set up');
     await client.query('UPDATE otp_codes SET consumed=true WHERE id=$1',[r.rows[0].id]);
     await client.query('UPDATE devices SET revoked=true');
     await client.query('COMMIT');
