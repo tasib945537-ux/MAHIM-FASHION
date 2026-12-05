@@ -5,12 +5,15 @@ import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import nodemailer from 'nodemailer';
 import pg from 'pg';
 
 const { Pool } = pg;
 const app = express();
 const PORT = process.env.PORT || 10000;
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER_EMAIL = 'tasib945537@gmail.com';
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false });
 const required = ['DATABASE_URL','JWT_SECRET','SETUP_SECRET','SMTP_HOST','SMTP_PORT','SMTP_USER','SMTP_PASS','SMTP_FROM'];
@@ -21,6 +24,11 @@ app.use(express.json({ limit: '12mb' }));
 app.use(cookieParser());
 app.use('/api/auth', rateLimit({ windowMs: 15*60*1000, limit: 12, standardHeaders: true, legacyHeaders: false }));
 app.use('/api', rateLimit({ windowMs: 60*1000, limit: 90, standardHeaders: true, legacyHeaders: false }));
+app.get('/', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'index.html')));
+app.get('/admin.html', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'admin.html')));
+app.get('/manifest.webmanifest', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'manifest.webmanifest')));
+app.get('/sw.js', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'sw.js')));
+app.get('/icon.svg', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'icon.svg')));
 
 const q = (sql, args=[]) => pool.query(sql,args);
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
