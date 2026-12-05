@@ -20,12 +20,16 @@ const required = ['DATABASE_URL','JWT_SECRET','SETUP_SECRET','SMTP_HOST','SMTP_P
 for (const key of required) if (!process.env[key]) console.warn('Missing environment variable:', key);
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false }));
+const allowedOrigins = new Set(['https://mahim-fashion.onrender.com','capacitor://localhost','http://localhost','https://localhost']);
+app.use((await import('cors')).default({origin(origin,callback){if(!origin||allowedOrigins.has(origin))return callback(null,true);callback(new Error('Origin not allowed'))},credentials:true,methods:['GET','POST','PUT','OPTIONS'],allowedHeaders:['Content-Type','Authorization']}));
 app.use(express.json({ limit: '12mb' }));
 app.use(cookieParser());
-app.use('/api/auth', rateLimit({ windowMs: 15*60*1000, limit: 12, standardHeaders: true, legacyHeaders: false }));
+app.use('/api/auth', rateLimit({ windowMs: 15*60*1000, limit: 30, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message:{error:'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করো।'} }));
+app.use('/api/auth/forgot', rateLimit({ windowMs: 15*60*1000, limit: 3, standardHeaders: true, legacyHeaders: false, message:{error:'১৫ মিনিটে সর্বোচ্চ ৩ বার OTP চাওয়া যাবে। পরে আবার চেষ্টা করো।'} }));
 app.use('/api', rateLimit({ windowMs: 60*1000, limit: 90, standardHeaders: true, legacyHeaders: false }));
 app.get('/', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'index.html')));
 app.get('/admin.html', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'admin.html')));
+app.get('/setup.html', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'setup.html')));
 app.get('/manifest.webmanifest', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'manifest.webmanifest')));
 app.get('/sw.js', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'sw.js')));
 app.get('/icon.svg', (_req,res)=>res.sendFile(path.join(ROOT_DIR,'icon.svg')));
@@ -67,14 +71,13 @@ async function deviceAuth(req,res,next) {
     req.deviceId=r.rows[0].id; next();
   } catch (e) { next(e); }
 }
-app.get('/api/health', (_req,res)=>res.json({ok:true,service:'MAHIM FESHON API'}));
+app.get('/api/health', (_req,res)=>res.json({ok:true,service:'MAHIM FESHON API',smtpConfigured:!!(process.env.SMTP_HOST&&process.env.SMTP_USER&&process.env.SMTP_PASS&&process.env.SMTP_FROM)}));
 app.post('/api/setup', async (req,res)=>{
   const { setupSecret, password }=req.body||{};
   if(!process.env.SETUP_SECRET || setupSecret!==process.env.SETUP_SECRET) return res.status(403).json({error:'Setup not authorized'});
   if(typeof password!=='string' || password.length<12) return res.status(400).json({error:'Password must be at least 12 characters'});
-  const exists=await q("SELECT value FROM app_settings WHERE key='owner_password_hash'");
-  if(exists.rowCount) return res.status(409).json({error:'Owner account already initialized'});
-  await q("INSERT INTO app_settings(key,value) VALUES('owner_password_hash',$1)",[await bcrypt.hash(password,12)]);
+  const result=await q("INSERT INTO app_settings(key,value) VALUES('owner_password_hash',$1) ON CONFLICT(key) DO NOTHING",[await bcrypt.hash(password,12)]);
+  if(!result.rowCount) return res.status(409).json({error:'Owner account already initialized'});
   res.json({ok:true});
 });
 app.post('/api/auth/login', async (req,res)=>{
@@ -86,13 +89,16 @@ app.post('/api/auth/login', async (req,res)=>{
 app.post('/api/auth/logout', (_req,res)=>{res.clearCookie('mf_session',{httpOnly:true,secure:true,sameSite:'lax',path:'/'});res.json({ok:true});});
 app.get('/api/auth/me', auth, (_req,res)=>res.json({ok:true,email:OWNER_EMAIL}));
 app.post('/api/auth/forgot', async (_req,res)=>{
+  if(!process.env.SMTP_HOST||!process.env.SMTP_USER||!process.env.SMTP_PASS||!process.env.SMTP_FROM) return res.status(503).json({error:'OTP email is not configured yet. Add SMTP_HOST, SMTP_USER, SMTP_PASS and SMTP_FROM in Render Environment.'});
+  const mailer=transporter();
+  try { await mailer.verify(); } catch(e) { console.error('SMTP verification failed:',e.message); return res.status(503).json({error:'SMTP connection failed. Check Render SMTP settings.'}); }
   const code=String(crypto.randomInt(100000,1000000));
   await q('UPDATE otp_codes SET consumed=true WHERE consumed=false');
   const inserted=await q('INSERT INTO otp_codes(code_hash,expires_at) VALUES($1,now()+interval \'5 minutes\') RETURNING id',[hash(code)]);
   try {
-    await transporter().sendMail({from:process.env.SMTP_FROM,to:OWNER_EMAIL,subject:'MAHIM FESHON password reset code',text:`Your one-time password reset code is ${code}. It expires in 5 minutes and can be used once. If you did not request this, ignore this email.`});
-    res.json({ok:true,message:'If the owner account is configured, a code has been sent to the registered email.'});
-  } catch (e) { await q('UPDATE otp_codes SET consumed=true WHERE id=$1',[inserted.rows[0].id]); console.error('OTP email delivery failed:',e.message); res.status(503).json({error:'Email delivery is not configured. Please try later.'}); }
+    await mailer.sendMail({from:process.env.SMTP_FROM,to:OWNER_EMAIL,subject:'MAHIM FESHON password reset code',text:`Your one-time password reset code is ${code}. It expires in 5 minutes and can be used once. If you did not request this, ignore this email.`});
+    res.json({ok:true,message:'OTP sent to the registered owner email. It expires in 5 minutes.'});
+  } catch (e) { await q('UPDATE otp_codes SET consumed=true WHERE id=$1',[inserted.rows[0].id]); console.error('OTP email delivery failed:',e.message); res.status(503).json({error:'OTP email could not be delivered. Check SMTP credentials and sender address.'}); }
 });
 app.post('/api/auth/reset', async (req,res)=>{
   const {code,newPassword}=req.body||{};
