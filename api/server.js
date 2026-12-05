@@ -51,11 +51,13 @@ function auth(req,res,next) {
   } catch { res.status(401).json({ error:'Unauthorized' }); }
 }
 async function deviceAuth(req,res,next) {
-  const token=(req.headers.authorization||'').replace(/^Bearer /,'');
-  if(!token) return res.status(401).json({error:'Device not paired'});
-  const r=await q('SELECT id FROM devices WHERE token_hash=$1 AND revoked=false',[hash(token)]);
-  if(!r.rowCount) return res.status(401).json({error:'Device not paired'});
-  req.deviceId=r.rows[0].id; next();
+  try {
+    const token=(req.headers.authorization||'').replace(/^Bearer /,'');
+    if(!token) return res.status(401).json({error:'Device not paired'});
+    const r=await q('SELECT id FROM devices WHERE token_hash=$1 AND revoked=false',[hash(token)]);
+    if(!r.rowCount) return res.status(401).json({error:'Device not paired'});
+    req.deviceId=r.rows[0].id; next();
+  } catch (e) { next(e); }
 }
 app.get('/api/health', (_req,res)=>res.json({ok:true,service:'MAHIM FESHON API'}));
 app.post('/api/setup', async (req,res)=>{
@@ -82,7 +84,7 @@ app.post('/api/auth/forgot', async (_req,res)=>{
   try {
     await transporter().sendMail({from:process.env.SMTP_FROM,to:OWNER_EMAIL,subject:'MAHIM FESHON password reset code',text:`Your one-time password reset code is ${code}. It expires in 5 minutes and can be used once. If you did not request this, ignore this email.`});
     res.json({ok:true,message:'If the owner account is configured, a code has been sent to the registered email.'});
-  } catch (e) { console.error('OTP email delivery failed:',e.message); res.status(503).json({error:'Email delivery is not configured. Please try later.'}); }
+  } catch (e) { await q('UPDATE otp_codes SET consumed=true WHERE id=$1',[r.rows[0].id]); console.error('OTP email delivery failed:',e.message); res.status(503).json({error:'Email delivery is not configured. Please try later.'}); }
 });
 app.post('/api/auth/reset', async (req,res)=>{
   const {code,newPassword}=req.body||{};
@@ -112,12 +114,17 @@ app.post('/api/pair/code', auth, async (_req,res)=>{
 app.post('/api/pair/redeem', async (req,res)=>{
   const {code,label='Android device'}=req.body||{};
   if(typeof code!=='string'||!/^\d{8}$/.test(code)) return res.status(400).json({error:'Invalid pairing code'});
-  const r=await q('SELECT id FROM pairing_codes WHERE code_hash=$1 AND consumed=false AND expires_at>now() ORDER BY id DESC LIMIT 1',[hash(code)]);
-  if(!r.rowCount) return res.status(400).json({error:'Pairing code expired or already used'});
-  await q('UPDATE pairing_codes SET consumed=true WHERE id=$1',[r.rows[0].id]);
+  const client=await pool.connect();
   const token=randomToken(32);
-  await q('INSERT INTO devices(token_hash,label) VALUES($1,$2)',[hash(token),String(label).slice(0,80)]);
-  res.json({token});
+  try {
+    await client.query('BEGIN');
+    const r=await client.query('UPDATE pairing_codes SET consumed=true WHERE id=(SELECT id FROM pairing_codes WHERE code_hash=$1 AND consumed=false AND expires_at>now() ORDER BY id DESC LIMIT 1) AND consumed=false RETURNING id',[hash(code)]);
+    if(!r.rowCount){await client.query('ROLLBACK');return res.status(400).json({error:'Pairing code expired or already used'});}
+    await client.query('INSERT INTO devices(token_hash,label) VALUES($1,$2)',[hash(token),String(label).slice(0,80)]);
+    await client.query('COMMIT');
+    res.json({token});
+  } catch(e){await client.query('ROLLBACK');throw e;}
+  finally{client.release();}
 });
 app.get('/api/devices',auth,async (_req,res)=>{const r=await q('SELECT id,label,created_at,revoked FROM devices ORDER BY id DESC');res.json(r.rows);});
 app.post('/api/devices/:id/revoke',auth,async(req,res)=>{await q('UPDATE devices SET revoked=true WHERE id=$1',[req.params.id]);res.json({ok:true});});
