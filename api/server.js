@@ -91,13 +91,15 @@ app.post('/api/auth/reset', async (req,res)=>{
   if(!r.rowCount) return res.status(400).json({error:'Code expired or unavailable'});
   if(r.rows[0].attempts>=5){await q('UPDATE otp_codes SET consumed=true WHERE id=$1',[r.rows[0].id]);return res.status(429).json({error:'Too many attempts'});}
   if(hash(code)!==r.rows[0].code_hash){await q('UPDATE otp_codes SET attempts=attempts+1 WHERE id=$1',[r.rows[0].id]);return res.status(400).json({error:'Incorrect code'});}
-  await q('BEGIN');
+  const client=await pool.connect();
   try {
-    await q("UPDATE app_settings SET value=$1 WHERE key='owner_password_hash'",[await bcrypt.hash(newPassword,12)]);
-    await q('UPDATE otp_codes SET consumed=true WHERE id=$1',[r.rows[0].id]);
-    await q('UPDATE devices SET revoked=true');
-    await q('COMMIT');
-  } catch(e){await q('ROLLBACK');throw e;}
+    await client.query('BEGIN');
+    await client.query("UPDATE app_settings SET value=$1 WHERE key='owner_password_hash'",[await bcrypt.hash(newPassword,12)]);
+    await client.query('UPDATE otp_codes SET consumed=true WHERE id=$1',[r.rows[0].id]);
+    await client.query('UPDATE devices SET revoked=true');
+    await client.query('COMMIT');
+  } catch(e){await client.query('ROLLBACK');throw e;}
+  finally {client.release();}
   res.clearCookie('mf_session',{httpOnly:true,secure:true,sameSite:'lax',path:'/'});
   res.json({ok:true,message:'Password reset complete. Pair your devices again.'});
 });
