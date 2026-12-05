@@ -80,11 +80,11 @@ app.get('/api/auth/me', auth, (_req,res)=>res.json({ok:true,email:OWNER_EMAIL}))
 app.post('/api/auth/forgot', async (_req,res)=>{
   const code=String(crypto.randomInt(100000,1000000));
   await q('UPDATE otp_codes SET consumed=true WHERE consumed=false');
-  await q('INSERT INTO otp_codes(code_hash,expires_at) VALUES($1,now()+interval \'5 minutes\')',[hash(code)]);
+  const inserted=await q('INSERT INTO otp_codes(code_hash,expires_at) VALUES($1,now()+interval \'5 minutes\') RETURNING id',[hash(code)]);
   try {
     await transporter().sendMail({from:process.env.SMTP_FROM,to:OWNER_EMAIL,subject:'MAHIM FESHON password reset code',text:`Your one-time password reset code is ${code}. It expires in 5 minutes and can be used once. If you did not request this, ignore this email.`});
     res.json({ok:true,message:'If the owner account is configured, a code has been sent to the registered email.'});
-  } catch (e) { await q('UPDATE otp_codes SET consumed=true WHERE id=$1',[r.rows[0].id]); console.error('OTP email delivery failed:',e.message); res.status(503).json({error:'Email delivery is not configured. Please try later.'}); }
+  } catch (e) { await q('UPDATE otp_codes SET consumed=true WHERE id=$1',[inserted.rows[0].id]); console.error('OTP email delivery failed:',e.message); res.status(503).json({error:'Email delivery is not configured. Please try later.'}); }
 });
 app.post('/api/auth/reset', async (req,res)=>{
   const {code,newPassword}=req.body||{};
