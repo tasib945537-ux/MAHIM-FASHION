@@ -147,17 +147,17 @@ app.get('/api/devices',auth,async (_req,res)=>{const r=await q('SELECT id,label,
 app.post('/api/devices/:id/revoke',auth,async(req,res)=>{await q('UPDATE devices SET revoked=true WHERE id=$1',[req.params.id]);res.json({ok:true});});
 async function readShop(res){const r=await q('SELECT payload,revision,updated_at FROM shop_data WHERE id=1');res.json(r.rows[0]);}
 app.get('/api/sync',auth,(_req,res)=>readShop(res));
-app.put('/api/sync',auth,async(req,res)=>{
-  if(!req.body || typeof req.body.payload!=='object') return res.status(400).json({error:'Invalid payload'});
-  const r=await q('UPDATE shop_data SET payload=$1::jsonb,revision=revision+1,updated_at=now() WHERE id=1 RETURNING payload,revision,updated_at',[JSON.stringify(req.body.payload)]);
-  res.json(r.rows[0]);
-});
+async function writeShop(req,res){
+  const payload=req.body?.payload,expected=req.body?.expectedRevision;
+  if(!payload||typeof payload!=='object'||Array.isArray(payload)||!Array.isArray(payload.products)||!Array.isArray(payload.transactions))return res.status(400).json({error:'Invalid shop data payload'});
+  if(expected!==undefined&&(!Number.isSafeInteger(Number(expected))||Number(expected)<0))return res.status(400).json({error:'Invalid expected revision'});
+  const args=[JSON.stringify(payload)];let sql='UPDATE shop_data SET payload=$1::jsonb,revision=revision+1,updated_at=now() WHERE id=1';
+  if(expected!==undefined){args.push(Number(expected));sql+=' AND revision=$2'}sql+=' RETURNING payload,revision,updated_at';
+  const r=await q(sql,args);if(!r.rowCount){const current=await q('SELECT revision FROM shop_data WHERE id=1');return res.status(409).json({error:'Server data changed since this device last synced. Download or compare before uploading.',revision:Number(current.rows[0]?.revision||0)})}res.json(r.rows[0]);
+}
+app.put('/api/sync',auth,writeShop);
 app.get('/api/device/sync',deviceAuth,(_req,res)=>readShop(res));
-app.put('/api/device/sync',deviceAuth,async(req,res)=>{
-  if(!req.body || typeof req.body.payload!=='object') return res.status(400).json({error:'Invalid payload'});
-  const r=await q('UPDATE shop_data SET payload=$1::jsonb,revision=revision+1,updated_at=now() WHERE id=1 RETURNING payload,revision,updated_at',[JSON.stringify(req.body.payload)]);
-  res.json(r.rows[0]);
-});
+app.put('/api/device/sync',deviceAuth,writeShop);
 app.get('/api',(_req,res)=>res.json({service:'MAHIM FESHON API',health:'/api/health'}));
 app.use((err,_req,res,_next)=>{console.error(err);res.status(500).json({error:'Server error'});});
 init().then(()=>app.listen(PORT,()=>console.log('MAHIM API listening on',PORT))).catch(e=>{console.error('Database initialization failed',e);process.exit(1);});
