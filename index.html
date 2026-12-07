@@ -69,6 +69,7 @@ function save(sync=true){localStorage.setItem(KEY,JSON.stringify(db));if(sync&&!
 if(!db||typeof db!=='object')db={products:[],transactions:[],expenses:[]};
 db.products=Array.isArray(db.products)?db.products:[];
 db.transactions=Array.isArray(db.transactions)?db.transactions:[];
+db.transactions.forEach(t=>{if(t.type==='sale'&&t.payment==='Due'&&t.dueAmount===undefined){t.paidAmount=0;t.dueAmount=Number(t.total||0)}});
 db.expenses=Array.isArray(db.expenses)?db.expenses:[];
 
 db.settings=db.settings&&typeof db.settings==='object'?db.settings:{};
