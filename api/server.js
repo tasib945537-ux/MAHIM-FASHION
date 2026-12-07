@@ -86,6 +86,13 @@ app.post('/api/auth/login', async (req,res)=>{
   if(!r.rowCount || typeof password!=='string' || !(await bcrypt.compare(password,r.rows[0].value))) return res.status(401).json({error:'Invalid password'});
   issueSession(res); res.json({ok:true});
 });
+app.post('/api/auth/admin-verify', async (req,res)=>{
+  const {password}=req.body||{};
+  const r=await q("SELECT value FROM app_settings WHERE key='owner_password_hash'");
+  if(!r.rowCount || typeof password!=='string' || !(await bcrypt.compare(password,r.rows[0].value))) return res.status(401).json({error:'ভুল Admin password'});
+  const adminToken=jwt.sign({role:'admin'},process.env.JWT_SECRET,{expiresIn:'15m'});
+  res.json({ok:true,adminToken,expiresInSeconds:900});
+});
 app.post('/api/auth/logout', (_req,res)=>{res.clearCookie('mf_session',{httpOnly:true,secure:true,sameSite:'lax',path:'/'});res.json({ok:true});});
 app.get('/api/auth/me', auth, (_req,res)=>res.json({ok:true,email:OWNER_EMAIL}));
 app.post('/api/auth/forgot', async (_req,res)=>{
